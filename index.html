@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkulator Sederhana + Romawi</title>
+  <style>
+    :root{
+      --bg:#2C3E50; /* utama */
+      --display-bg:#ECF0F1;
+      --text:#ECF0F1;
+      --num:#34495E;
+      --op:#E67E22;
+      --acc:#3498DB;
+      --eq:#27AE60;
+      --clr:#E74C3C;
+      --roman:#2980B9;
+      font-family: 'Helvetica', Arial, sans-serif;
+    }
+    html,body{height:100%;margin:0}
+    body{
+      background:var(--bg);
+      display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+    .card{
+      width:400px;background:transparent;text-align:center;
+    }
+    .display{
+      background:var(--display-bg);color:#2C3E50;padding:18px;border-radius:8px;text-align:right;
+      font-size:32px;font-weight:700;min-height:64px;box-sizing:border-box;padding-right:16px;overflow:hidden;
+    }
+    .btn-grid{
+      margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+    }
+    button{font-weight:700;border:0;padding:14px 8px;border-radius:8px;color:var(--text);cursor:pointer;font-size:16px}
+    .num{background:var(--num)}
+    .op{background:var(--op)}
+    .acc{background:var(--acc)}
+    .eq{background:var(--eq)}
+    .clr{background:var(--clr)}
+    .roman{background:var(--roman)}
+    .wide{grid-column:span 2}
+    .foot{color:var(--text);font-size:13px;margin-top:10px;opacity:.9}
+    /* responsive small screens */
+    @media (max-width:420px){.card{width:100%}} 
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <div id="display" class="display">0</div>
+
+    <div class="btn-grid" id="buttons">
+      <button class="acc" data-action="back">⌫</button>
+      <button class="clr" data-action="clear">C</button>
+      <button class="acc" data-action="percent">%</button>
+      <button class="op" data-value="÷">÷</button>
+
+      <button class="num" data-value="7">7</button>
+      <button class="num" data-value="8">8</button>
+      <button class="num" data-value="9">9</button>
+      <button class="op" data-value="×">×</button>
+
+      <button class="num" data-value="4">4</button>
+      <button class="num" data-value="5">5</button>
+      <button class="num" data-value="6">6</button>
+      <button class="op" data-value="-">-</button>
+
+      <button class="num" data-value="1">1</button>
+      <button class="num" data-value="2">2</button>
+      <button class="num" data-value="3">3</button>
+      <button class="op" data-value="+">+</button>
+
+      <button class="num wide" data-value="0">0</button>
+      <button class="num" data-value=".">.</button>
+      <button class="eq" data-action="equal">=</button>
+
+      <button class="roman wide" data-action="roman">Romawi</button>
+    </div>
+
+    <div class="foot">Keyboard: 0-9 . + - * / Enter = Backspace Delete R (Romawi)</div>
+  </div>
+
+  <script>
+    // ---------------- Roman converter ----------------
+    function intToRoman(num){
+      if(!Number.isInteger(num) || num <= 0 || num > 3999) return null;
+      const val = [1000,900,500,400,100,90,50,40,10,9,5,4,1];
+      const syms = ["M","CM","D","CD","C","XC","L","XL","X","IX","V","IV","I"];
+      let res = ""; let i=0;
+      while(num>0){
+        while(Math.floor(num/val[i])>0){ res += syms[i]; num -= val[i]; }
+        i++;
+      }
+      return res;
+    }
+
+    // ---------------- Core ----------------
+    const displayEl = document.getElementById('display');
+    let expression = '';
+
+    function updateDisplay(txt){
+      if(txt === '' ) displayEl.textContent = '0';
+      else displayEl.textContent = txt;
+    }
+
+    function safeForEval(expr){
+      // replace × and ÷
+      return expr.replace(/×/g,'*').replace(/÷/g,'/');
+    }
+
+    function append(v){ expression += String(v); updateDisplay(expression); }
+    function clearAll(){ expression = ''; updateDisplay(''); }
+    function back(){ expression = expression.slice(0,-1); updateDisplay(expression); }
+
+    function applyPercent(){
+      if(!expression) return;
+      // find trailing number
+      const m = expression.match(/(.*?)(-?\d*\.?\d+)$/);
+      if(!m){ updateDisplay('Error'); expression=''; return; }
+      const before = m[1] || '';
+      const number = m[2];
+      const val = Number(number);
+      if(Number.isNaN(val)){ updateDisplay('Error'); expression=''; return; }
+      expression = before + String(val/100);
+      updateDisplay(expression);
+    }
+
+    function doEqual(){
+      if(!expression) { updateDisplay('0'); return; }
+      try{
+        const exp = safeForEval(expression);
+        // security: allow only digits, operators, parentheses, dot, space
+        if(!/^[0-9+\-*/().\s]+$/.test(exp)){
+          updateDisplay('Error'); expression=''; return;
+        }
+        // evaluate
+        const result = Function('return (' + exp + ')')();
+        if(result === Infinity) { updateDisplay('Infinity'); expression=''; return; }
+        const r = (typeof result === 'number' && Number.isInteger(result)) ? String(result) : String(result);
+        updateDisplay(r);
+        expression = r;
+      }catch(e){ updateDisplay('Error'); expression=''; }
+    }
+
+    function doRoman(){
+      const txt = displayEl.textContent;
+      const val = Number(txt);
+      if(Number.isNaN(val)){ updateDisplay('Error'); expression=''; return; }
+      const roman = intToRoman(val);
+      if(roman === null){ updateDisplay('Error'); expression=''; }
+      else{ updateDisplay(roman); expression = roman; }
+    }
+
+    // ---------------- Button clicks ----------------
+    document.getElementById('buttons').addEventListener('click', e =>{
+      const btn = e.target.closest('button'); if(!btn) return;
+      const val = btn.getAttribute('data-value');
+      const action = btn.getAttribute('data-action');
+      if(val !== null) append(val);
+      else if(action === 'back') back();
+      else if(action === 'clear') clearAll();
+      else if(action === 'percent') applyPercent();
+      else if(action === 'equal') doEqual();
+      else if(action === 'roman') doRoman();
+    });
+
+    // ---------------- Keyboard Support ----------------
+    window.addEventListener('keydown', (ev) => {
+      const k = ev.key;
+      if(/^[0-9]$/.test(k)) { append(k); ev.preventDefault(); }
+      else if(k === '.' || k === ',') { append('.'); ev.preventDefault(); }
+      else if(k === '+' || k === '-' ) { append(k); ev.preventDefault(); }
+      else if(k === '*' || k === 'x' || k === 'X') { append('×'); ev.preventDefault(); }
+      else if(k === '/' ) { append('÷'); ev.preventDefault(); }
+      else if(k === 'Enter' || k === '=') { doEqual(); ev.preventDefault(); }
+      else if(k === 'Backspace') { back(); ev.preventDefault(); }
+      else if(k === 'Delete') { clearAll(); ev.preventDefault(); }
+      else if(k === '%') { applyPercent(); ev.preventDefault(); }
+      else if(k.toLowerCase() === 'r') { doRoman(); ev.preventDefault(); }
+    });
+
+    // Initialize
+    updateDisplay('');
+  </script>
+</body>
+</html>
